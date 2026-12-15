@@ -44,7 +44,7 @@ from vllm.v1.spec_decode.utils import (
 from vllm.v1.worker.gpu_input_batch import CachedRequestState, InputBatch
 
 from vllm_ascend import utils as ascend_utils
-from vllm_ascend.ascend_config import get_ascend_config
+from vllm_ascend.ascend_config import get_ascend_config, init_ascend_config
 from vllm_ascend.ascend_forward_context import _EXTRA_CTX, set_ascend_forward_context
 from vllm_ascend.attention.attention_v1 import AscendAttentionState
 from vllm_ascend.attention.utils import AscendCommonAttentionMetadata
@@ -164,6 +164,15 @@ class AscendSpecDecodeBaseProposer(SpecDecodeBaseProposer):
                 model_config=draft_model_config,
                 quant_config=get_draft_quant_config(draft_vllm_config),
             )
+            # The standalone DSpark draft is SWA-only and has no
+            # indexer/index_topk. Replacing the draft VllmConfig re-runs
+            # platform config finalization, which re-derives the process-global
+            # AscendConfig from the draft model and silently clears
+            # ``enable_dsa_cp``. That would leave the target layers, which were
+            # already constructed with the CP implementation, paired with
+            # non-CP metadata builders. Restore the target-derived singleton so
+            # the draft and target keep a consistent CP mode.
+            init_ascend_config(self.vllm_config)
         else:
             draft_vllm_config = copy.copy(draft_vllm_config)
             draft_vllm_config.model_config = copy.copy(draft_vllm_config.model_config)
