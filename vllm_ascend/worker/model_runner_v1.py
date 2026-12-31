@@ -4797,17 +4797,14 @@ class NPUModelRunner(GPUModelRunner):
                     layer.kv_cache = [kv_caches[name]]
                 self.kv_caches.append(kv_caches[name])
         elif self.model_config.hf_text_config.model_type == "deepseek_v4":
-            from vllm_ascend.utils import extract_dsv4_layer_index
+            from vllm_ascend.models.deepseek_v4.cache_config import bind_deepseek_v4_kv_caches
 
-            assert len(self.kv_caches) == 0
-            for layer_name in sorted(
-                    kv_caches,
-                    key=lambda name: (extract_dsv4_layer_index(
-                        self.model_config.hf_text_config, name), name)):
-                self.kv_caches.append(kv_caches[layer_name])
-            for layer_name, kv_cache in kv_caches.items():
-                self.compilation_config.static_forward_context[
-                    layer_name].kv_cache = [kv_cache]
+            bind_deepseek_v4_kv_caches(
+                kv_caches,
+                self.compilation_config.static_forward_context,
+                self.kv_caches,
+                self.model_config.hf_text_config,
+            )
         else:
             from vllm.v1.worker.utils import bind_kv_cache
 
